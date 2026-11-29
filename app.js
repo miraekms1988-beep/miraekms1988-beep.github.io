@@ -1370,11 +1370,13 @@ function renderRadarSlide(r) {
   let newsSec = '';
   if (news.length) {
     const lists = { new: news.filter((a) => a.kind !== 'extend'), extend: news.filter((a) => a.kind === 'extend') };
-    const amtOf = (a) => { const m = String(a.headline || '').match(/PF ([\d,]+)억/); return m ? Number(m[1].replace(/,/g, '')) : 0; };
+    // 제목 금액: 'PF 3200억', 'PF 3조7000억', 'PF 3조7000억 중 6000억' (앞의 것이 대출 총액).
+    const amtOf = (a) => { const m = String(a.headline || '').match(/PF (?:(\d+)조)?(?:([\d,]+)억)?/); if (!m || (!m[1] && !m[2])) return 0; return Number(m[1] || 0) * 10000 + Number((m[2] || '0').replace(/,/g, '')); };
+    const eokTxt = (v) => (v >= 10000 ? `${Math.floor(v / 10000)}조${v % 10000 ? ` ${n(v % 10000)}억` : ''}` : `${n(v)}억`);
     const subjOf = (a) => String(a.headline || '').split(',')[0];
     const sumNew = lists.new.reduce((s, a) => s + amtOf(a), 0);
     const big = [...lists.new].sort((x, y) => amtOf(y) - amtOf(x))[0];
-    const topNew = big && amtOf(big) ? `${subjOf(big)} ${n(amtOf(big))}억` : '';
+    const topNew = big && amtOf(big) ? `${subjOf(big)} ${eokTxt(amtOf(big))}` : '';
     const exM = lists.extend.map((a) => { const m = String(a.headline || '').match(/(\d+)개월 연장/); return m ? Number(m[1]) : 0; }).filter(Boolean);
     const avgExt = exM.length ? exM.reduce((s, x) => s + x, 0) / exM.length : 0;
     const lastExt = lists.extend[0] ? subjOf(lists.extend[0]) : '';
@@ -1396,7 +1398,7 @@ function renderRadarSlide(r) {
           <button type="button" class="rd-kcard on" data-kind="new">
             <span class="rd-kc-kick">NEW DEALS</span>
             <span class="rd-kc-t">신규 <b>${lists.new.length}</b>건</span>
-            <span class="rd-kc-s">${sumNew ? `대출 약정 합계 ${n(sumNew)}억원` : ''}</span>
+            <span class="rd-kc-s">${sumNew ? `대출 약정 합계 ${eokTxt(sumNew)}원` : ''}</span>
             ${topNew ? `<span class="rd-kc-s2">최대 ${escapeHtml(topNew)}</span>` : ''}
           </button>
           <button type="button" class="rd-kcard ext" data-kind="extend">
