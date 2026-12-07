@@ -1473,11 +1473,12 @@ function renderRadarSlide(r) {
         ${types.map((t) => `<tr${t.short ? ' class="sh"' : ''}><td>${escapeHtml(typeLabel(t.type))}</td><td>${n(t.supply)}</td><td>${n(t.req1)}</td>
           <td>${t.short ? `미달 ${n(t.short)}세대` : (t.rate1 ? `${n(t.rate1, 2)} : 1` : '마감')}</td></tr>`).join('')}
         </tbody></table></td></tr>` : '';
-    return `<tr><td class="num">${md(p.notice)}</td><td>${p.area ? `(${escapeHtml(p.area)}) ` : ''}${escapeHtml(p.name)}${isTodaySeen(p.seen) ? ' <span class="rd-new">NEW</span>' : ''}</td>
+    // 청약일(1순위). 공고일로 찍으면 12월 초 청약 단지가 11월로 보여 12월 결과가 없어 보였다.
+    return `<tr><td class="num">${md(p.rank1 || p.notice)}</td><td>${p.area ? `(${escapeHtml(p.area)}) ` : ''}${escapeHtml(p.name)}${isTodaySeen(p.seen) ? ' <span class="rd-new">NEW</span>' : ''}</td>
       <td>${escapeHtml(p.builder || '-')}</td><td class="num">${n(p.supply)}</td>
       <td class="num rd-res${p.result === '미달' ? ' up' : ''}${types.length ? ' can' : ''}">${res}</td></tr>${detail}`;
   });
-  const pHead = '<thead><tr><th>공고</th><th>단지</th><th>시공사</th><th>공급</th><th>미달률 · 경쟁률</th></tr></thead>';
+  const pHead = '<thead><tr><th>청약</th><th>단지</th><th>시공사</th><th>공급</th><th>미달률 · 경쟁률</th></tr></thead>';
   const pTable = (rows) => `<div class="table-wrap rd-table rd-ps"><table>${pHead}<tbody>${rows.join('')}</tbody></table></div>`;
   const psSec = pRows.length ? `
     <section class="rd-sec">
