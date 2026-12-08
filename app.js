@@ -1490,8 +1490,9 @@ const pfmMd = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).s
 function renderPfMarketSection(m) {
   if (!m || !Array.isArray(m.days) || m.days.length < 5) return '';
   const last = m.last || {}, m1 = m.m1 || {};
-  const cpLast = [...m.days].reverse().find((d) => d.cp != null);
-  const spread = cpLast && last.avg != null ? Math.round((last.avg - cpLast.cp) * 100) : null;
+  // CP 91일 대비는 3개월물(최근 1주)로 잰다 - 만기를 섞은 평균과 91일 CP 를 비교하면 작게 나온다.
+  const bench = m.bench || {};
+  const spread = bench.bp != null ? bench.bp : null;
   // 등급별 표는 화면에서 뺐다 (2026-12-08 사용자: 매입확약 기관 표가 메인이라 굳이 필요 없다).
   // 자료(m.grades)는 묶음에 남아 있어 다시 쓸 수 있다.
   const firms = Array.isArray(m.firms) ? m.firms : [];
@@ -1504,13 +1505,15 @@ function renderPfMarketSection(m) {
       const c1 = sgNew ? escapeHtml(f.sg || '') : '';
       const c2 = lgNew && f.sg !== '기타' ? escapeHtml(f.lg || '-') : '';
       pSg = f.sg; pLg = f.lg;
-      const cls = f.bp > 0 ? 'up' : f.bp < 0 ? 'down' : '';
+      const has = f.last != null && f.bp != null;
+      const cls = !has ? '' : f.bp > 0 ? 'up' : f.bp < 0 ? 'down' : '';
       return `<tr${sgNew ? ' class="grp"' : ''}><td class="g1">${c1}</td><td class="g2">${c2}</td><td class="nm">${escapeHtml(f.name)}</td>
-        <td class="num">${pfmPct(f.avg)}</td><td class="num">${pfmPct(f.last)}<small>${escapeHtml(f.lastD || '')}</small></td>
-        <td class="num pfm-bp ${cls}">${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp</td><td class="num">${pfmEok(f.eok)}</td></tr>`;
+        <td class="num">${pfmPct(f.avg)}</td><td class="num">${has ? `${pfmPct(f.last)}<small>${gmN(f.rn)}건</small>` : '<span class="pfm-na">-</span>'}</td>
+        <td class="num pfm-bp ${cls}">${has ? `${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp` : '-'}</td><td class="num">${pfmEok(f.eok)}</td></tr>`;
     }).join('');
   };
-  const fHead = (lab) => `<thead><tr><th>구분</th><th>등급</th><th>${lab}</th><th>1개월 평균</th><th>최근</th><th>변화</th><th>발행액</th></tr></thead>`;
+  const fHead = (lab) => `<thead><tr><th>구분</th><th>등급</th><th>${lab}</th><th>1개월 평균</th><th>최근 1주</th><th>변화</th><th>발행액</th></tr></thead>`;
+  const fw = m.firmWin || {};
   const fTable = (role, lab) => {
     const rows = firms.filter((f) => f.role === role);
     if (!rows.length) return '';
@@ -1519,13 +1522,15 @@ function renderPfMarketSection(m) {
       </div>`;
   };
   const firmSec = firms.length ? `
-      <div class="rd-cap"><b>매입확약 기관·시공사별 금리 흐름</b><span>(단위: %, 최근 1개월 금액 가중)</span></div>
+      <div class="rd-cap"><b>매입확약 기관·시공사별 금리 흐름</b><span>(단위: %, 3개월물 · 금액 가중)</span></div>
       <div class="gm-chips pfm-roles">
         <button type="button" class="gm-chip on" data-role="fin">매입확약 기관</button>
         <button type="button" class="gm-chip" data-role="con">시공사</button>
       </div>
       ${fTable('fin', '매입확약')}${fTable('con', '시공사')}
-      <p class="gm-foot">'최근'은 그 기관이 마지막으로 발행한 날의 금액 가중 평균이고, 변화는 1개월 평균 대비입니다. 구분·등급은 매입확약 기관별 표와 같은 묶음이고, 1개월에 5건 미만인 곳은 뺐습니다.</p>` : '';
+      <p class="gm-foot">모든 기관을 같은 잣대로 잽니다: 만기는 ${escapeHtml(fw.bucket || '3개월물')}만, '최근 1주'는 모든 기관이 같은 ${escapeHtml(fw.from || '')}~${escapeHtml(fw.to || '')} 5거래일입니다.
+        날짜나 만기를 기관마다 다르게 두면 그 사이 시장 금리 변화와 만기 차이가 섞여 등급 순서가 뒤집혀 보입니다.
+        그 주에 3개월물 발행이 없으면 '-'이고, 한 달에 3건 미만인 곳은 뺐습니다. 구분·등급은 매입확약 기관별 표와 같은 묶음입니다.</p>` : '';
   const chips = PFM_LINES.map((l, i) => `<button type="button" class="gm-chip pfm-line${i < 2 ? ' on' : ''}" data-k="${l.k}" aria-pressed="${i < 2}"><i style="background:${l.color}"></i>${l.label}</button>`).join('');
   return `
     <section class="rd-sec pfm-sec">
@@ -1535,7 +1540,7 @@ function renderPfMarketSection(m) {
       <div class="pfm-kpis">
         <div><span>${escapeHtml(pfmMd(last.d))} 발행</span><b>${pfmPct(last.avg)}%</b><em>${pfmEok(last.eok)} · ${gmN(last.n)}건</em></div>
         <div><span>최근 1개월</span><b>${pfmPct(m1.avg)}%</b><em>${pfmEok(m1.eok)} · ${gmN(m1.n)}건</em></div>
-        <div><span>CP 91일 대비</span><b class="${spread > 0 ? 'up' : spread < 0 ? 'down' : ''}">${spread == null ? '-' : `${spread > 0 ? '+' : ''}${spread}bp`}</b><em>PF 평균 − CP</em></div>
+        <div><span>CP 91일 대비</span><b class="${spread > 0 ? 'up' : spread < 0 ? 'down' : ''}">${spread == null ? '-' : `${spread > 0 ? '+' : ''}${spread}bp`}</b><em>3개월물 ${bench.avg != null ? `${pfmPct(bench.avg)}%` : '-'} − CP ${bench.cp != null ? pfmPct(bench.cp) : '-'}</em></div>
       </div>
       <div class="rd-cap"><b>일별 추이</b><span>(최근 ${m.days.length}거래일)</span></div>
       <div class="gm-chips pfm-lines"><span class="gm-chip on pfm-self"><i></i>PF 평균</span>${chips}</div>
