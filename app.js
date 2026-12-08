@@ -1470,12 +1470,12 @@ function buildGeoMap(sec, el, g) {
  * 같은 금투협 발행내역으로 금액 가중 평균과 일별 추이를 보여준다. 기준은 매입확약 표와 같다
  * (PF 유동화 · 발행 시점 매출 · 8일 이상 · 10억 이상) - 같은 화면의 표와 숫자가 어긋나지 않게.
  * 확약기관·시공사별 줄은 full 묶음에만 들어 있다(lite 는 빈 배열로 온다). */
+// 통안 91일은 CD 와 거의 겹쳐 뺐다 (선이 많으면 아무것도 안 읽힌다). 기본은 CP 하나.
 const PFM_LINES = [
+  { k: 'cp', label: 'CP 91일', color: '#c08a2d' },
   { k: 'cd', label: 'CD 91일', color: '#8e8e93' },
-  { k: 'cp', label: 'CP 91일', color: '#b4832a' },
-  { k: 'msb', label: '통안 91일', color: '#5b8def' },
+  { k: 'aa', label: '회사채 AA-', color: '#8b5cf6' },
   { k: 'ktb3', label: '국고 3년', color: '#2f9e6f' },
-  { k: 'aa', label: '회사채 AA-', color: '#a855f7' },
 ];
 function pfmEok(v) {
   const x = Math.round(Number(v) || 0);
@@ -1490,24 +1490,30 @@ function renderPfMarketSection(m) {
   const last = m.last || {}, m1 = m.m1 || {};
   const cpLast = [...m.days].reverse().find((d) => d.cp != null);
   const spread = cpLast && last.avg != null ? Math.round((last.avg - cpLast.cp) * 100) : null;
-  const grades = Array.isArray(m.grades) ? m.grades : [];
+  // 등급별 표는 화면에서 뺐다 (2026-12-08 사용자: 매입확약 기관 표가 메인이라 굳이 필요 없다).
+  // 자료(m.grades)는 묶음에 남아 있어 다시 쓸 수 있다.
   const firms = Array.isArray(m.firms) ? m.firms : [];
-  const gRows = grades.map((g) => `<tr><td>${escapeHtml(g.g)}</td><td class="num">${gmN(g.n)}</td><td class="num">${pfmEok(g.eok)}</td>
-      <td class="num"><b>${pfmPct(g.avg)}</b></td><td class="num">${g.lo != null ? `${pfmPct(g.lo)}~${pfmPct(g.hi)}` : '-'}</td><td class="num">${gmN(g.dd)}일</td></tr>`).join('');
-  const fRow = (f) => {
-    const cls = f.bp > 0 ? 'up' : f.bp < 0 ? 'down' : '';
-    return `<tr><td>${escapeHtml(f.name)}</td><td class="num">${pfmPct(f.avg)}</td><td class="num">${pfmPct(f.last)}<small>${escapeHtml(f.lastD || '')}</small></td>
-      <td class="num pfm-bp ${cls}">${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp</td><td class="num">${pfmEok(f.eok)}</td><td class="num">${gmN(f.spc)}</td></tr>`;
+  // 구분(단기등급)·등급(장기등급) 칸은 매입확약 기관별 표와 같게 묶음의 첫 줄에만 찍는다.
+  // 장기등급이 없는 무리의 첫 줄은 '-' - 비우면 '위와 같음'으로 읽힌다 (같은 표의 규칙).
+  const fRows = (rows) => {
+    let pSg = null, pLg = null;
+    return rows.map((f) => {
+      const sgNew = f.sg !== pSg, lgNew = sgNew || f.lg !== pLg;
+      const c1 = sgNew ? escapeHtml(f.sg || '') : '';
+      const c2 = lgNew && f.sg !== '기타' ? escapeHtml(f.lg || '-') : '';
+      pSg = f.sg; pLg = f.lg;
+      const cls = f.bp > 0 ? 'up' : f.bp < 0 ? 'down' : '';
+      return `<tr${sgNew ? ' class="grp"' : ''}><td class="g1">${c1}</td><td class="g2">${c2}</td><td class="nm">${escapeHtml(f.name)}</td>
+        <td class="num">${pfmPct(f.avg)}</td><td class="num">${pfmPct(f.last)}<small>${escapeHtml(f.lastD || '')}</small></td>
+        <td class="num pfm-bp ${cls}">${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp</td><td class="num">${pfmEok(f.eok)}</td></tr>`;
+    }).join('');
   };
-  const fHead = (lab) => `<thead><tr><th>${lab}</th><th>1개월 평균</th><th>최근</th><th>변화</th><th>발행액</th><th>SPC</th></tr></thead>`;
+  const fHead = (lab) => `<thead><tr><th>구분</th><th>등급</th><th>${lab}</th><th>1개월 평균</th><th>최근</th><th>변화</th><th>발행액</th></tr></thead>`;
   const fTable = (role, lab) => {
     const rows = firms.filter((f) => f.role === role);
     if (!rows.length) return '';
-    const top = rows.slice(0, 10).map(fRow).join(''), rest = rows.slice(10).map(fRow).join('');
     return `<div class="pfm-fpane" data-role="${role}"${role === 'con' ? ' hidden' : ''}>
-        <div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${top}</tbody></table></div>
-        ${rest ? `<div class="rd-tools"><button type="button" class="rd-tool" data-panel="pfm-${role}-more">${rows.length - 10}곳 더 보기<i aria-hidden="true"></i></button></div>
-          <div class="rd-panel" data-panel="pfm-${role}-more" hidden><div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${rest}</tbody></table></div></div>` : ''}
+        <div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${fRows(rows)}</tbody></table></div>
       </div>`;
   };
   const firmSec = firms.length ? `
@@ -1517,8 +1523,8 @@ function renderPfMarketSection(m) {
         <button type="button" class="gm-chip" data-role="con">시공사</button>
       </div>
       ${fTable('fin', '매입확약')}${fTable('con', '시공사')}
-      <p class="gm-foot">'최근'은 그 기관이 마지막으로 발행한 날의 평균이고, 변화는 1개월 평균 대비입니다. 1개월에 5건 미만인 곳은 뺐습니다.</p>` : '';
-  const chips = PFM_LINES.map((l, i) => `<button type="button" class="gm-chip pfm-line${i < 2 ? ' on' : ''}" data-k="${l.k}" aria-pressed="${i < 2}"><i style="background:${l.color}"></i>${l.label}</button>`).join('');
+      <p class="gm-foot">'최근'은 그 기관이 마지막으로 발행한 날의 금액 가중 평균이고, 변화는 1개월 평균 대비입니다. 구분·등급은 매입확약 기관별 표와 같은 묶음이고, 1개월에 5건 미만인 곳은 뺐습니다.</p>` : '';
+  const chips = PFM_LINES.map((l, i) => `<button type="button" class="pfm-pill${i === 0 ? ' on' : ''}" data-k="${l.k}" aria-pressed="${i === 0}" style="--c:${l.color}"><i></i>${l.label}</button>`).join('');
   return `
     <section class="rd-sec pfm-sec">
       <h2>PF 전단채 시장</h2>
@@ -1530,82 +1536,136 @@ function renderPfMarketSection(m) {
         <div><span>CP 91일 대비</span><b class="${spread > 0 ? 'up' : spread < 0 ? 'down' : ''}">${spread == null ? '-' : `${spread > 0 ? '+' : ''}${spread}bp`}</b><em>PF 평균 − CP</em></div>
       </div>
       <div class="rd-cap"><b>일별 추이</b><span>(최근 ${m.days.length}거래일)</span></div>
-      <div class="gm-chips pfm-lines"><span class="gm-chip on pfm-self"><i></i>PF 평균</span>${chips}</div>
+      <div class="pfm-legend"><span class="pf"><i></i>PF 평균 (5일 이동)</span><span class="pfd"><i></i>일별</span><span class="pills">${chips}</span></div>
       <div class="pfm-chart" role="img" aria-label="PF 전단채 일별 발행액과 평균금리"></div>
       <div class="pfm-read"></div>
-      <div class="rd-cap"><b>등급별 금리</b><span>(단위: %, 최근 1개월 금액 가중)</span></div>
-      <div class="table-wrap rd-table pfm-gtbl"><table><thead><tr><th>등급</th><th>건수</th><th>발행액</th><th>평균</th><th>최저~최고</th><th>평균 잔존</th></tr></thead><tbody>${gRows}</tbody></table></div>
       ${firmSec}
       <p class="gm-foot">자료: 금융투자협회 단기사채 발행정보(발행 시점 매출), 시장금리는 금투협 최종호가. 신용보강 기관은 신평사 평가의견서·SEIBro. ${escapeHtml(pfmMd(m.asOf))} 거래분까지.</p>
     </section>`;
 }
 
-/* 막대(발행액)와 선(PF 평균 + 고른 시장금리)을 한 SVG 에. 누르면 그날 값을 아래에 적는다. */
-function drawPfmChart(sec, m, on) {
+/* 일별 추이 그래프.
+ * 화면 폭을 재서 실제 픽셀 크기로 그린다. viewBox 를 고정하고 늘리면 축 글자까지 같이 커져
+ * 본문보다 큰 숫자가 그래프를 덮었다 (2026-12-08 사용자: '예쁘지가 않아').
+ * PF 는 5일 이동평균을 굵게, 일별은 옅게 깐다. 9건짜리 날도 같은 굵기로 그리니 톱니가 됐다.
+ * 발행액 막대는 선 그래프 아래 얇은 띠로 따로 둔다. 누르면 그날 값(일별 원값)을 아래에 적는다. */
+function drawPfmChart(sec, m, on, pickIdx) {
   const box = sec.querySelector('.pfm-chart');
   const read = sec.querySelector('.pfm-read');
   const days = m.days;
-  const W = 340, H = 190, L = 30, R = 6, T = 8, RH = 118, BT = 138, BH = 44;
-  const xs = (i) => L + (days.length === 1 ? 0 : i * (W - L - R) / (days.length - 1));
-  // PF 평균은 본문색(어두운 테마에선 흰색). 강조색은 금색 계열이라 CP 선과 헷갈렸다.
-  const lines = [{ k: 'avg', color: 'var(--text)', w: 2.2 }, ...PFM_LINES.filter((l) => on[l.k]).map((l) => ({ ...l, w: 1.3 }))];
-  const vals = [];
-  lines.forEach((l) => days.forEach((d) => { if (d[l.k] != null) vals.push(d[l.k]); }));
+  const n = days.length;
+  const W = Math.max(260, Math.round(box.clientWidth || 340));
+  const H = 214;
+  const L = 2, R = 34;                 // 오른쪽에 금리 눈금
+  const T = 10, PH = 128;              // 선 그래프
+  const BT = PH + T + 18, BH = 34;     // 발행액 띠
+  const XL = BT + BH + 14;             // 월 표시
+  const pw = W - L - R;
+  const xs = (i) => L + (n === 1 ? pw / 2 : i * pw / (n - 1));
+
+  // 5일 이동평균 (앞쪽은 있는 만큼)
+  const ma = days.map((_, i) => {
+    const w = days.slice(Math.max(0, i - 4), i + 1).filter((d) => d.avg != null);
+    return w.length ? w.reduce((a, d) => a + d.avg, 0) / w.length : null;
+  });
+  const shown = PFM_LINES.filter((l) => on[l.k]);
+  const vals = [...ma.filter((v) => v != null), ...days.map((d) => d.avg).filter((v) => v != null)];
+  shown.forEach((l) => days.forEach((d) => { if (d[l.k] != null) vals.push(d[l.k]); }));
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  const pad = Math.max(0.05, (hi - lo) * 0.08); lo -= pad; hi += pad;
-  const ys = (v) => T + (hi - v) / (hi - lo) * RH;
-  const path = (k) => {
+  const pad = Math.max(0.04, (hi - lo) * 0.06); lo -= pad; hi += pad;
+  const ys = (v) => T + (hi - v) / (hi - lo) * PH;
+  const pathOf = (arr) => {
     let s = '', pen = false;
-    days.forEach((d, i) => { const v = d[k]; if (v == null) { pen = false; return; } s += `${pen ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`; pen = true; });
+    arr.forEach((v, i) => { if (v == null) { pen = false; return; } s += `${pen ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`; pen = true; });
     return s;
   };
+  const maPath = pathOf(ma);
+  const first = ma.findIndex((v) => v != null);
+  const area = maPath ? `${maPath}L${xs(n - 1).toFixed(1)},${(T + PH).toFixed(1)}L${xs(first).toFixed(1)},${(T + PH).toFixed(1)}Z` : '';
+
+  // 눈금 4개 안팎, 0.05 단위로 떨어지게
+  const span = hi - lo;
+  const step = span > 1.2 ? 0.5 : span > 0.6 ? 0.25 : span > 0.3 ? 0.1 : 0.05;
+  let grid = '';
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+    const y = ys(v).toFixed(1);
+    grid += `<line x1="${L}" x2="${W - R + 4}" y1="${y}" y2="${y}" class="g"/><text x="${W - 2}" y="${(+y + 3.5).toFixed(1)}" class="yl">${v.toFixed(step < 0.1 ? 2 : step < 0.25 ? 1 : 2)}</text>`;
+  }
+
   const bmax = Math.max(1, ...days.map((d) => d.eok || 0));
-  const bw = Math.max(1.2, (W - L - R) / days.length * 0.62);
-  const bars = days.map((d, i) => { const h = (d.eok || 0) / bmax * BH; return `<rect x="${(xs(i) - bw / 2).toFixed(1)}" y="${(BT + BH - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="0.6"/>`; }).join('');
-  // 눈금: 금리 3~4개, 막대 최댓값 하나, 달 바뀌는 곳에 월
-  const step = (hi - lo) > 0.8 ? 0.25 : 0.1;
-  let ticks = '';
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks += `<line x1="${L}" x2="${W - R}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" class="g"/><text x="${L - 4}" y="${(ys(v) + 3).toFixed(1)}" class="yl">${v.toFixed(step < 0.2 ? 1 : 2)}</text>`;
+  const bw = Math.max(1.5, pw / n * 0.58);
+  const bars = days.map((d, i) => {
+    const h = Math.max(1, (d.eok || 0) / bmax * BH);
+    return `<rect x="${(xs(i) - bw / 2).toFixed(1)}" y="${(BT + BH - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(1.5, bw / 2).toFixed(1)}"/>`;
+  }).join('');
+
+  // 월: 달이 바뀌는 첫날. 오른쪽 끝에 너무 붙으면 생략(잘린다)
   let months = '', prev = '';
-  days.forEach((d, i) => { const mo = d.d.slice(5, 7); if (mo !== prev) { months += `<text x="${xs(i).toFixed(1)}" y="${H - 1}" class="xl">${Number(mo)}월</text>`; prev = mo; } });
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-      ${ticks}
+  days.forEach((d, i) => {
+    const mo = d.d.slice(5, 7);
+    if (mo !== prev) { prev = mo; if (xs(i) < W - R - 14) months += `<line x1="${xs(i).toFixed(1)}" x2="${xs(i).toFixed(1)}" y1="${BT + BH + 2}" y2="${BT + BH + 5}" class="tk"/><text x="${xs(i).toFixed(1)}" y="${XL}" class="xl">${Number(mo)}월</text>`; }
+  });
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+      <defs><linearGradient id="pfmFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".13"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      ${grid}
+      ${area ? `<path d="${area}" fill="url(#pfmFill)" class="pfm-area"/>` : ''}
+      ${shown.slice().reverse().map((l) => `<path d="${pathOf(days.map((d) => d[l.k]))}" fill="none" stroke="${l.color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
+      <path d="${pathOf(days.map((d) => d.avg))}" fill="none" class="pfm-daily"/>
+      <path d="${maPath}" fill="none" class="pfm-ma"/>
+      <text x="${L}" y="${BT - 5}" class="bl">발행액</text><text x="${W - R}" y="${BT - 5}" class="bl r">최대 ${pfmEok(bmax)}</text>
       <g class="bars">${bars}</g>
-      <text x="${L + 2}" y="${BT + 2}" class="yl bl">발행액 최대 ${pfmEok(bmax)}</text>
-      ${lines.slice().reverse().map((l) => `<path d="${path(l.k)}" fill="none" stroke="${l.color}" stroke-width="${l.w}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
       ${months}
-      <line class="cur" x1="0" x2="0" y1="${T}" y2="${BT + BH}" visibility="hidden"/>
+      <g class="cur" visibility="hidden"><line y1="${T}" y2="${BT + BH}"/><circle r="3.6"/></g>
     </svg>`;
-  const svg = box.querySelector('svg'), cur = box.querySelector('.cur');
-  const show = (i) => {
+  const svg = box.querySelector('svg');
+  const cur = box.querySelector('.cur'), cl = cur.querySelector('line'), cc = cur.querySelector('circle');
+  const show = (i, mark) => {
     const d = days[i];
-    cur.setAttribute('x1', xs(i)); cur.setAttribute('x2', xs(i)); cur.setAttribute('visibility', 'visible');
-    const parts = PFM_LINES.filter((l) => on[l.k] && d[l.k] != null).map((l) => `${l.label} ${pfmPct(d[l.k])}`);
-    read.innerHTML = `<b>${escapeHtml(pfmMd(d.d))}</b> 발행 ${pfmEok(d.eok)} · ${gmN(d.n)}건 · PF 평균 <b>${pfmPct(d.avg)}%</b>${parts.length ? ` · ${escapeHtml(parts.join(' · '))}` : ''}${d.n < 30 ? ' <i>(거래가 적은 날)</i>' : ''}`;
+    if (mark) {
+      const x = xs(i).toFixed(1);
+      cl.setAttribute('x1', x); cl.setAttribute('x2', x);
+      cc.setAttribute('cx', x); cc.setAttribute('cy', ys(d.avg != null ? d.avg : ma[i]).toFixed(1));
+      cur.setAttribute('visibility', 'visible');
+      svg.querySelectorAll('.bars rect').forEach((r, j) => r.classList.toggle('on', j === i));
+    }
+    const parts = shown.filter((l) => d[l.k] != null).map((l) => `${l.label} ${pfmPct(d[l.k])}`);
+    read.innerHTML = `<b>${escapeHtml(pfmMd(d.d))}</b><span>PF ${pfmPct(d.avg)}%${ma[i] != null ? ` · 5일 ${pfmPct(ma[i])}%` : ''}</span><span>${pfmEok(d.eok)} · ${gmN(d.n)}건${d.n < 30 ? ' <i>거래 적음</i>' : ''}</span>${parts.length ? `<span class="mk">${escapeHtml(parts.join(' · '))}</span>` : ''}`;
   };
   const pick = (ev) => {
     const r = svg.getBoundingClientRect();
     const x = (ev.clientX - r.left) / r.width * W;
-    let i = Math.round((x - L) / ((W - L - R) / Math.max(1, days.length - 1)));
-    show(Math.max(0, Math.min(days.length - 1, i)));
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - L) / (pw / Math.max(1, n - 1)))));
+    sec._pfmPick = i;
+    show(i, true);
   };
   svg.addEventListener('pointerdown', pick);
   svg.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || ev.buttons) pick(ev); });
-  show(days.length - 1);
+  if (pickIdx != null) show(pickIdx, true); else show(n - 1, false);
 }
 
 function mountPfMarket(root) {
   const sec = root.querySelector('.pfm-sec');
   const m = state.pfMarket;
   if (!sec || !m) return;
-  const on = { cd: true, cp: true, msb: false, ktb3: false, aa: false };
-  drawPfmChart(sec, m, on);
-  sec.querySelectorAll('.pfm-line').forEach((c) => c.addEventListener('click', () => {
+  const on = { cp: true, cd: false, aa: false, ktb3: false };
+  const redraw = () => drawPfmChart(sec, m, on, sec._pfmPick);
+  redraw();
+  sec.querySelectorAll('.pfm-pill').forEach((c) => c.addEventListener('click', () => {
     on[c.dataset.k] = !on[c.dataset.k];
     c.classList.toggle('on', on[c.dataset.k]);
     c.setAttribute('aria-pressed', String(on[c.dataset.k]));
-    drawPfmChart(sec, m, on);
+    redraw();
   }));
+  // 폭이 바뀌면(휴대폰 회전, 창 크기) 다시 그린다. 픽셀 크기로 그리기 때문.
+  let rt = 0, lastW = 0;
+  if ('ResizeObserver' in window) {
+    new ResizeObserver((es) => {
+      const w = Math.round(es[0].contentRect.width);
+      if (!w || w === lastW) return;
+      lastW = w; clearTimeout(rt); rt = setTimeout(redraw, 120);
+    }).observe(sec.querySelector('.pfm-chart'));
+  }
   sec.querySelectorAll('.pfm-roles .gm-chip').forEach((c) => c.addEventListener('click', () => {
     sec.querySelectorAll('.pfm-roles .gm-chip').forEach((x) => x.classList.toggle('on', x === c));
     sec.querySelectorAll('.pfm-fpane').forEach((p) => { p.hidden = p.dataset.role !== c.dataset.role; });

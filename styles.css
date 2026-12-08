@@ -2763,24 +2763,45 @@ html:has(.view > article) .topbar {
 .pfm-kpis b { font-size: 19px; font-weight: 750; letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .pfm-kpis b.up { color: var(--up); } .pfm-kpis b.down { color: var(--down); }
 .pfm-kpis em { font-style: normal; font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pfm-lines { flex-wrap: wrap; }
-.pfm-lines .gm-chip { flex: 1 1 auto; font-size: 11px; padding: 6px 6px; }
-.pfm-lines .gm-chip i { opacity: .3; }
-.pfm-lines .gm-chip.on i { opacity: 1; }
-.pfm-chart { width: 100%; aspect-ratio: 340 / 190; touch-action: pan-y; }
-.pfm-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.pfm-chart .g { stroke: var(--border-soft, rgba(0,0,0,.08)); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.pfm-chart .yl { font-size: 8.5px; fill: var(--text-3); text-anchor: end; }
-.pfm-chart .xl { font-size: 8.5px; fill: var(--text-3); }
-.pfm-chart .yl.bl { text-anchor: start; }
-.pfm-lines .pfm-self { cursor: default; }
-.pfm-lines .pfm-self i { background: var(--text); opacity: 1; width: 12px; height: 3px; border-radius: 2px; }
-.pfm-chart .bars rect { fill: var(--text-3); opacity: .28; }
-.pfm-chart .cur { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
-.pfm-read { min-height: 34px; margin: 4px 0 14px; padding: 7px 10px; background: var(--surface-2); border-radius: 10px; font-size: 11.5px; color: var(--text-2); line-height: 1.5; }
-.pfm-read b { color: var(--text); }
-.pfm-read i { font-style: normal; color: var(--text-3); }
+/* 그래프 위 범례 한 줄: PF 두 선은 그냥 표시, 시장금리는 누르는 알약 */
+.pfm-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 2px 0 8px; font-size: 11px; color: var(--text-2); }
+.pfm-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.pfm-legend .pf i { width: 14px; height: 2.5px; border-radius: 2px; background: var(--text); }
+.pfm-legend .pfd i { width: 14px; height: 1.5px; border-radius: 2px; background: var(--text-3); opacity: .6; }
+.pfm-legend .pills { margin-left: auto; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.pfm-pill { appearance: none; font: inherit; font-size: 10.5px; font-weight: 600; color: var(--text-3); background: none;
+  border: 1px solid var(--border-soft, rgba(0,0,0,.1)); border-radius: 999px; padding: 3px 8px 3px 6px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pfm-pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: .35; }
+.pfm-pill.on { color: var(--text); border-color: color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.pfm-pill.on i { opacity: 1; }
+/* 그래프: 화면 폭을 재서 픽셀 크기로 그린다 (app.js drawPfmChart). 글자 크기가 그대로 지켜진다. */
+.pfm-chart { width: 100%; touch-action: pan-y; color: var(--text); }
+.pfm-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pfm-chart .g { stroke: var(--text); stroke-opacity: .07; stroke-width: 1; }
+.pfm-chart text { font-family: inherit; font-variant-numeric: tabular-nums; }
+.pfm-chart .yl { font-size: 10px; fill: var(--text-3); text-anchor: end; }
+.pfm-chart .xl { font-size: 10px; fill: var(--text-3); text-anchor: middle; }
+.pfm-chart .tk { stroke: var(--text-3); stroke-opacity: .5; stroke-width: 1; }
+.pfm-chart .bl { font-size: 9.5px; fill: var(--text-3); }
+.pfm-chart .bl.r { text-anchor: end; }
+.pfm-chart .pfm-ma { stroke: var(--text); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.pfm-chart .pfm-daily { stroke: var(--text-3); stroke-opacity: .45; stroke-width: 1; stroke-linejoin: round; }
+.pfm-chart .bars rect { fill: var(--text-3); opacity: .22; }
+.pfm-chart .bars rect.on { opacity: .7; }
+.pfm-chart .cur line { stroke: var(--text-2); stroke-width: 1; stroke-opacity: .5; }
+.pfm-chart .cur circle { fill: var(--surface, #fff); stroke: var(--text); stroke-width: 2; }
+/* 누른 날의 값: 날짜 · PF · 물량 · 시장금리를 한 줄에 칸으로 */
+.pfm-read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; margin: 6px 0 16px; padding: 8px 12px;
+  background: var(--surface-2); border-radius: 10px; font-size: 11.5px; color: var(--text-2); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.pfm-read b { color: var(--text); font-weight: 700; }
+.pfm-read span.mk { color: var(--text-3); }
+.pfm-read i { font-style: normal; color: var(--text-3); font-size: 10.5px; }
 .pfm-gtbl, .pfm-ftbl { margin-bottom: 12px; }
+.pfm-ftbl td.g1 { font-weight: 700; color: var(--text); white-space: nowrap; }
+.pfm-ftbl td.g2 { color: var(--text-2); white-space: nowrap; }
+.pfm-ftbl td.nm { white-space: nowrap; }
+.pfm-ftbl tr.grp:not(:first-child) td { border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
 .pfm-ftbl td small { display: block; font-size: 9.5px; color: var(--text-3); font-weight: 500; }
 .pfm-bp { font-weight: 700; }
 .pfm-bp.up { color: var(--up); } .pfm-bp.down { color: var(--down); }
