@@ -2794,6 +2794,32 @@ html:has(.view > article) .topbar {
 .pfm-ftbl td small { display: block; font-size: 9.5px; color: var(--text-3); font-weight: 500; }
 .pfm-bp { font-weight: 700; }
 .pfm-na { color: var(--text-3); }
+
+/* 기관 표 접기 (app.js pfmSetupClip).
+ * 높이를 줄이는 건 표 상자 자체(max-height + overflow-y: hidden)라서 볼록 상자의 그림자는 그대로
+ * 남는다. 감싸는 쪽을 잘랐으면 그림자까지 잘렸다. overflow-x: auto 인 상자에 max-height 만 주면
+ * 세로 스크롤바가 생기므로 overflow-y 를 따로 숨긴다.
+ * 흐림은 표 바탕색(--surface)으로 사라지게 해서 상자 테두리 안에서 내용만 옅어진다. */
+.pfm-clip { position: relative; }
+.pfm-ftbl.clip { overflow-y: hidden; transition: max-height .5s cubic-bezier(.22,.72,.18,1); }
+.pfm-fade { position: absolute; left: 1px; right: 1px; bottom: 0; height: 78px; pointer-events: none;
+  border-radius: 0 0 14px 14px; background: linear-gradient(to bottom, transparent, var(--surface) 82%);
+  transition: opacity .35s ease; }
+.pfm-fpane.open .pfm-fade { opacity: 0; }
+.pfm-more { display: flex; justify-content: center; margin: 10px 0 4px; }
+.pfm-more-btn { appearance: none; font: inherit; font-size: 12.5px; font-weight: 650; color: var(--text-2); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border-soft, rgba(0,0,0,.08)); transition: background .15s, color .15s; }
+.pfm-more-btn:hover { color: var(--text); }
+.pfm-more-btn i::after { content: "⌄"; display: inline-block; font-size: 13px; line-height: 1; transform: translateY(-2px); transition: transform .3s ease; }
+.pfm-fpane.open .pfm-more-btn i::after { transform: translateY(2px) rotate(180deg); }
+/* 펼칠 때 숨어 있던 줄이 위에서부터 차례로 살짝 떠오른다 */
+.pfm-ftbl.open tbody tr.extra { animation: pfmRowIn .38s ease both; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes pfmRowIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pfm-ftbl.clip, .pfm-fade, .pfm-more-btn i::after { transition: none; }
+  .pfm-ftbl.open tbody tr.extra { animation: none; }
+}
 .pfm-bp.up { color: var(--up); } .pfm-bp.down { color: var(--down); }
 .pfm-roles { margin-top: 2px; }
 

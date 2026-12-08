@@ -1517,8 +1517,14 @@ function renderPfMarketSection(m) {
   const fTable = (role, lab) => {
     const rows = firms.filter((f) => f.role === role);
     if (!rows.length) return '';
+    // 처음에는 위쪽 몇 줄만 보이고 아래는 흐리게 사라진다. '모두 보기'로 부드럽게 펼친다 (mountPfMarket).
+    // 한 번에 17줄이 쭉 나오니 페이지가 길어 보였다 (2026-12-08 사용자).
     return `<div class="pfm-fpane" data-role="${role}"${role === 'con' ? ' hidden' : ''}>
-        <div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${fRows(rows)}</tbody></table></div>
+        <div class="pfm-clip">
+          <div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${fRows(rows)}</tbody></table></div>
+          <div class="pfm-fade" aria-hidden="true"></div>
+        </div>
+        <div class="pfm-more" hidden><button type="button" class="pfm-more-btn" aria-expanded="false"><span>${rows.length}곳 모두 보기</span><i aria-hidden="true"></i></button></div>
       </div>`;
   };
   const firmSec = firms.length ? `
@@ -1621,8 +1627,53 @@ function mountPfMarket(root) {
   }));
   sec.querySelectorAll('.pfm-roles .gm-chip').forEach((c) => c.addEventListener('click', () => {
     sec.querySelectorAll('.pfm-roles .gm-chip').forEach((x) => x.classList.toggle('on', x === c));
-    sec.querySelectorAll('.pfm-fpane').forEach((p) => { p.hidden = p.dataset.role !== c.dataset.role; });
+    sec.querySelectorAll('.pfm-fpane').forEach((p) => { p.hidden = p.dataset.role !== c.dataset.role; if (!p.hidden) pfmSetupClip(p); });
   }));
+  sec.querySelectorAll('.pfm-fpane').forEach((p) => { if (!p.hidden) pfmSetupClip(p); });
+}
+
+/* 기관 표 접기: 위쪽 PFM_PEEK 줄 + 다음 줄 윗부분만 보이고 아래는 흐리게 사라진다.
+ * 높이는 실제 줄 위치를 재서 정한다(글자 크기·화면 폭에 따라 줄 높이가 다르다).
+ * 숨겨진 탭(시공사)은 재 볼 수 없어 탭을 열 때 잰다. */
+const PFM_PEEK = 6;
+function pfmSetupClip(pane) {
+  if (pane._clip) return;
+  const tbl = pane.querySelector('.pfm-ftbl');
+  const rows = tbl ? tbl.querySelectorAll('tbody tr') : [];
+  const more = pane.querySelector('.pfm-more');
+  const fade = pane.querySelector('.pfm-fade');
+  if (!tbl || rows.length <= PFM_PEEK + 1) { if (fade) fade.hidden = true; pane._clip = true; return; }
+  const peekH = () => Math.round(rows[PFM_PEEK].getBoundingClientRect().top - tbl.getBoundingClientRect().top + 22);
+  rows.forEach((r, i) => { if (i >= PFM_PEEK) { r.classList.add('extra'); r.style.setProperty('--i', String(i - PFM_PEEK)); } });
+  tbl.classList.add('clip');
+  tbl.style.maxHeight = `${peekH()}px`;
+  more.hidden = false;
+  const btn = more.querySelector('button'), label = btn.querySelector('span');
+  const total = rows.length;
+  btn.addEventListener('click', () => {
+    const open = tbl.classList.contains('open');
+    if (!open) {
+      tbl.style.maxHeight = `${tbl.scrollHeight}px`;
+      tbl.classList.add('open');
+      pane.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      label.textContent = '접기';
+      const done = (e) => { if (e.propertyName !== 'max-height') return; tbl.removeEventListener('transitionend', done); if (tbl.classList.contains('open')) tbl.style.maxHeight = 'none'; };
+      tbl.addEventListener('transitionend', done);
+    } else {
+      tbl.style.maxHeight = `${tbl.scrollHeight}px`;
+      void tbl.offsetHeight;                 // 지금 높이에서 출발해야 접히는 게 보인다
+      tbl.classList.remove('open');
+      pane.classList.remove('open');
+      tbl.style.maxHeight = `${peekH()}px`;
+      btn.setAttribute('aria-expanded', 'false');
+      label.textContent = `${total}곳 모두 보기`;
+      // 펼친 채 아래까지 내려왔으면 표 머리가 보이게 끌어올린다
+      const top = tbl.getBoundingClientRect().top;
+      if (top < 60) window.scrollBy({ top: top - 90, behavior: 'smooth' });
+    }
+  });
+  pane._clip = true;
 }
 
 /* ---- '오늘' 표시: 우리 화면에 처음 뜬 지 24시간 안 (build-radar-view.ps1 의 seen) ---- */
