@@ -2794,6 +2794,7 @@ html:has(.view > article) .topbar {
 .pfm-ftbl td small { display: block; font-size: 9.5px; color: var(--text-3); font-weight: 500; }
 .pfm-bp { font-weight: 700; }
 .pfm-na { color: var(--text-3); }
+.pfm-ftbl th .pfm-th-sub { margin-left: 4px; font-size: 10.5px; font-weight: 500; opacity: .7; }
 
 /* 기관 표 접기 (app.js pfmSetupClip).
  * 높이를 줄이는 건 표 상자 자체(max-height + overflow-y: hidden)라서 볼록 상자의 그림자는 그대로

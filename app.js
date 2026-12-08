@@ -1512,7 +1512,8 @@ function renderPfMarketSection(m) {
         <td class="num pfm-bp ${cls}">${has ? `${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp` : '-'}</td><td class="num">${pfmEok(f.eok)}</td></tr>`;
     }).join('');
   };
-  const fHead = (lab) => `<thead><tr><th>구분</th><th>등급</th><th>${lab}</th><th>1개월 평균</th><th>최근 1주</th><th>변화</th><th>발행액</th></tr></thead>`;
+  // 칸 이름에 잣대(3개월물)를 바로 붙인다 - 표 아래 설명을 안 읽어도 무엇을 비교하는지 보이게.
+  const fHead = (lab) => `<thead><tr><th>구분</th><th>등급</th><th>${lab}<small class="pfm-th-sub">(3M 기준)</small></th><th>1개월 평균</th><th>최근 1주</th><th>변화</th><th>발행액</th></tr></thead>`;
   const fw = m.firmWin || {};
   const fTable = (role, lab) => {
     const rows = firms.filter((f) => f.role === role);
