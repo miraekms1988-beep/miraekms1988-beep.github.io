@@ -824,6 +824,7 @@ function renderList(startTab) {
   mountDeck();
   mountRadar(els.view);
   mountUnsold(els.view);
+  mountGeo(els.view);
   els.view.querySelectorAll('.slide .page-body').forEach(groupIntoCards);
   mountMotion(els.view, calmNext);
   calmNext = false;
@@ -1304,6 +1305,165 @@ function mountUnsold(root) {
   });
 }
 
+/* ================= PF·분양 지도 (카카오 지도) =================
+ * 잔액이 있는 PF 유동화 사업장(신평사 의견서)과 최근 60일 청약 결과(청약홈)를 한 지도에 올린다.
+ * 분양이 잘 되는지(청약)와 그 사업장 PF 가 누구 확약으로 얼마에 굴러가는지(유동화)를 한 화면에서
+ * 보게 하려는 것이다 - 분양 지도만 있는 곳(부동산빌리지 등)과 다른 점이 이 겹침이다.
+ * 좌표는 geocode.ps1 이 카카오 주소 검색으로 미리 받아 둔다. 지번을 못 맞춘 곳은 동·시군구
+ * 중심에 '대략 위치'(속이 빈 원)로 찍는다. 같은 자리의 SPC 는 한 점으로 묶는다.
+ * 키(state.mapKey)는 암호화된 묶음 안에만 있고, 이 구역이 화면에 들어올 때 SDK 를 받는다. */
+let kakaoLoading = null;
+function loadKakaoMaps(key) {
+  if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) return Promise.resolve();
+  if (kakaoLoading) return kakaoLoading;
+  kakaoLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`;
+    s.onload = () => { try { window.kakao.maps.load(resolve); } catch (e) { reject(e); } };
+    s.onerror = () => { kakaoLoading = null; reject(new Error('kakao sdk')); };
+    document.head.appendChild(s);
+  });
+  return kakaoLoading;
+}
+
+const gmArr = (x) => (Array.isArray(x) ? x : []);
+const gmN = (v, d = 0) => (v == null || v === '' ? '-' : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: d }));
+const gmMd = (s) => (s ? String(s).slice(5).replace('-', '/') : '');
+
+function renderGeoSection(g) {
+  if (!g || !state.mapKey) return '';
+  const pf = gmArr(g.pf), ps = gmArr(g.ps), us = gmArr(g.us);
+  if (!pf.length && !ps.length) return '';
+  const chip = (k, label, on) => `<button type="button" class="gm-chip gm-c-${k}${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}"><i></i>${label}</button>`;
+  const miss = (g.pfMiss || 0) + (g.psMiss || 0);
+  return `
+    <section class="rd-sec gm-sec">
+      <h2>PF·분양 지도</h2>
+      <p class="rd-lead">잔액이 있는 PF 유동화 사업장과 최근 60일 청약 결과를 한 지도에 올렸습니다.
+        점을 누르면 시공사·확약기관·잔액이나 청약 결과가 열립니다. 속이 빈 점은 지번을 못 맞춰 동·지구 중심에 찍은 대략 위치입니다.</p>
+      <div class="gm-chips">
+        ${chip('pf', `PF 사업장 ${gmN(pf.length)}`, true)}${chip('ps', `청약 결과 ${gmN(ps.length)}`, true)}${us.length ? chip('us', `미분양 ${gmN(us.length)}곳`, false) : ''}
+      </div>
+      <div class="gm-map" aria-label="PF·분양 지도"><div class="gm-ph">지도를 불러오는 중…</div></div>
+      <div class="gm-legend"><span><i class="gm-pf"></i>PF 사업장(크기 = 잔액)</span><span><i class="gm-ps sh"></i>청약 미달</span><span><i class="gm-ps ok"></i>청약 마감</span></div>
+      <div class="gm-detail" hidden></div>
+      <p class="gm-foot">자료: 신평사 평가의견서·금융투자협회(PF) · 청약홈(청약) · 국토교통부(미분양) · 지도 카카오${miss ? ` · 위치를 못 찾아 뺀 곳 ${gmN(miss)}` : ''}</p>
+    </section>`;
+}
+
+function renderGeoPf(list) {
+  const tot = list.reduce((a, p) => a + (Number(p.o) || 0), 0);
+  const head = list[0];
+  const rows = [...list].sort((a, b) => (b.o || 0) - (a.o || 0)).slice(0, 8).map((p) => {
+    const bits = [p.b && `시공 ${p.b}`, p.l && `확약 ${p.l}`, `잔액 ${gmN(p.o)}억원`, p.rt ? `연 ${Number(p.rt).toFixed(2)}%` : '', p.g].filter(Boolean);
+    return `<li><b>${escapeHtml(p.n)}</b><span>${escapeHtml(bits.join(' · '))}</span></li>`;
+  }).join('');
+  return `<div class="um-det">
+      <div class="um-det-h"><b>${escapeHtml(head.r0 || '')} PF 유동화 ${list.length}건</b><span>잔액 ${gmN(tot)}억원${head.a ? ' · 대략 위치' : ''}</span></div>
+      <ul class="um-list">${rows}</ul>
+      ${list.length > 8 ? `<div class="um-det-sub">외 ${list.length - 8}건</div>` : ''}
+    </div>`;
+}
+
+function renderGeoPs(p) {
+  const res = p.res === '미달'
+    ? `미달 ${gmN(p.sh)}세대${p.su ? ` (공급 대비 ${gmN(p.sh / p.su * 100, 1)}%)` : ''}`
+    : (p.r1 ? `1순위 ${gmN(p.r1, 1)} : 1` : '마감');
+  return `<div class="um-det">
+      <div class="um-det-h"><b>${escapeHtml(p.n)}</b><span>청약 ${escapeHtml(gmMd(p.d))}${p.a ? ' · 대략 위치' : ''}</span></div>
+      <div class="um-det-nums">
+        <div><span>시공사</span><b>${escapeHtml(p.b || '-')}</b><em></em></div>
+        <div><span>공급</span><b>${gmN(p.su)}세대</b><em></em></div>
+        <div><span>결과</span><b class="${p.res === '미달' ? 'up' : ''}">${escapeHtml(res)}</b><em></em></div>
+      </div>
+    </div>`;
+}
+
+function mountGeo(root) {
+  const sec = root.querySelector('.gm-sec');
+  const g = state.radar && state.radar.geo;
+  if (!sec || !g || !state.mapKey) return;
+  const el = sec.querySelector('.gm-map');
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    loadKakaoMaps(state.mapKey)
+      .then(() => buildGeoMap(sec, el, g))
+      .catch((e) => {
+        console.warn('카카오 지도를 불러오지 못했습니다:', e);
+        el.innerHTML = '<div class="gm-ph">지도를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>';
+      });
+  };
+  // 레이더 화면이 눈에 들어올 때만 SDK 를 받는다. 다른 탭만 보는 독자는 지도 값을 치르지 않는다.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: '300px' });
+    io.observe(el);
+  } else start();
+}
+
+function buildGeoMap(sec, el, g) {
+  const K = window.kakao.maps;
+  el.innerHTML = '';
+  const map = new K.Map(el, { center: new K.LatLng(36.25, 127.85), level: 13 });
+  map.addControl(new K.ZoomControl(), K.ControlPosition.RIGHT);
+  const det = sec.querySelector('.gm-detail');
+  const show = (html) => { det.innerHTML = html; det.hidden = false; det.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  const layers = { pf: [], ps: [], us: [] };
+
+  // 미분양: 시군구 중심에 반투명 원 (맨 아래 깔린다)
+  gmArr(g.us).forEach((u) => {
+    const up = u.v > u.p;
+    const c = new K.Circle({
+      center: new K.LatLng(u.y, u.x), radius: Math.max(1500, Math.sqrt(u.v) * 350),
+      strokeWeight: 1, strokeColor: up ? '#c2410c' : '#2563eb', strokeOpacity: 0.55,
+      fillColor: up ? '#f97316' : '#3b82f6', fillOpacity: 0.16,
+    });
+    K.event.addListener(c, 'click', () => show(renderUnsoldDetail(state.radar.unsold, `${u.s}|${u.n}`, 'all')));
+    layers.us.push(c);
+  });
+
+  const dot = (lat, lng, cls, size, title, z, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `gm-dot ${cls}`;
+    b.style.setProperty('--s', `${size}px`);
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sec.querySelectorAll('.gm-dot.on').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      onClick();
+    });
+    return new K.CustomOverlay({ position: new K.LatLng(lat, lng), content: b, xAnchor: 0.5, yAnchor: 0.5, clickable: true, zIndex: z });
+  };
+
+  // PF: 같은 자리(한 사업장을 SPC 여럿이 나눠 맡거나, 대략 위치가 같은 동 중심에 모인 것)는 한 점으로
+  const byPt = new Map();
+  gmArr(g.pf).forEach((p) => { const k = `${p.y},${p.x}`; if (!byPt.has(k)) byPt.set(k, []); byPt.get(k).push(p); });
+  byPt.forEach((list) => {
+    const tot = list.reduce((a, p) => a + (Number(p.o) || 0), 0);
+    const size = Math.round(9 + Math.min(16, Math.sqrt(tot) / 2.8));
+    const p0 = list[0];
+    layers.pf.push(dot(p0.y, p0.x, `gm-pf${p0.a ? ' ap' : ''}`, size, `${p0.n}${list.length > 1 ? ` 외 ${list.length - 1}건` : ''}`, 2, () => show(renderGeoPf(list))));
+  });
+  gmArr(g.ps).forEach((p) => {
+    layers.ps.push(dot(p.y, p.x, `gm-ps ${p.res === '미달' ? 'sh' : 'ok'}${p.a ? ' ap' : ''}`, 12, p.n, 3, () => show(renderGeoPs(p))));
+  });
+
+  const on = { pf: true, ps: true, us: false };
+  const apply = () => Object.keys(layers).forEach((k) => layers[k].forEach((o) => o.setMap(on[k] ? map : null)));
+  apply();
+  sec.querySelectorAll('.gm-chip').forEach((c) => c.addEventListener('click', () => {
+    const k = c.dataset.k;
+    on[k] = !on[k];
+    c.classList.toggle('on', on[k]);
+    c.setAttribute('aria-pressed', String(on[k]));
+    apply();
+  }));
+}
+
 /* ---- '오늘' 표시: 우리 화면에 처음 뜬 지 24시간 안 (build-radar-view.ps1 의 seen) ---- */
 function isTodaySeen(s) { const t = Date.parse(s || ''); return !!t && Date.now() - t < 864e5; }
 function radarToday() {
@@ -1490,7 +1650,7 @@ function renderRadarSlide(r) {
       ${pRows.length > 12 ? `<div class="rd-tools">${tool('ps-more', `${pRows.length - 12}곳 더 보기`)}</div>${panel('ps-more', pTable(pRows.slice(12)))}` : ''}
     </section>` : '';
 
-  const mapSec = renderUnsoldSection(r.unsold);
+  const mapSec = renderGeoSection(r.geo) + renderUnsoldSection(r.unsold);
   // 맨 위: 오늘 새로 들어온 것 한 줄 + (발행 주간이면) 이번 주 채권동향 카드
   const td = radarToday();
   const todayLine = (td.n + td.x + td.p)
@@ -2537,6 +2697,8 @@ async function unlock(password, persist) {
     state.latest = extra.latest || null;
     // full 묶음에만 들어 있다. lite 는 이 칸이 없어 탭도 안 생긴다.
     state.radar = extra.radar || null;
+    // 카카오 지도 JavaScript 키. 암호화된 묶음 안에만 있다 (publish-pages.ps1).
+    state.mapKey = extra.mapKey || '';
   } catch (err) {
     console.warn('상시 지표를 불러오지 못했습니다:', err);
     state.banner = [];
@@ -2546,6 +2708,7 @@ async function unlock(password, persist) {
     state.updatedAt = '';
     state.latest = null;
     state.radar = null;
+    state.mapKey = '';
   }
 
   (persist ? localStorage : sessionStorage).setItem(STORAGE_KEY, password);

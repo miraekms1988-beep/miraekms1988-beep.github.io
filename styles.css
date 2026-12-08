@@ -2720,6 +2720,42 @@ html:has(.view > article) .topbar {
 .um-box b, .um-box span { max-width: 100%; overflow: hidden; text-overflow: clip; }
 .um-grp span { font-size: 9px; padding: 0 4px; }
 
+/* ===== PF·분양 지도 (카카오 지도, app.js renderGeoSection) =====
+ * 미분양 지도와 같은 결(회색 바탕 칩, 둥근 상세 상자)로 맞춘다.
+ * touch-action: none - 이 화면은 가로로 넘기는 덱 안에 있어서, 지도 위에서 손가락을 끌면
+ * 덱이 옆 탭으로 넘어가 버린다. 지도 위의 몸짓은 지도만 받게 한다. 세로 스크롤은 지도 밖에서. */
+.gm-chips { display: flex; gap: 4px; background: var(--surface-2); border-radius: 12px; padding: 3px; margin: 2px 0 10px; }
+.gm-chip { flex: 1 1 0; appearance: none; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--text-3);
+  padding: 7px 4px; border-radius: 9px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.gm-chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .35; }
+.gm-chip.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.gm-chip.on i { opacity: 1; }
+.gm-c-pf.on i { background: #1e3a6e; } .gm-c-ps.on i { background: var(--up); } .gm-c-us.on i { background: #f97316; }
+.gm-map { position: relative; width: 100%; height: min(64vh, 460px); border-radius: 12px; overflow: hidden; background: var(--surface-2); touch-action: none; }
+.gm-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--text-3); }
+.gm-dot { appearance: none; margin: 0; padding: 0; width: var(--s, 12px); height: var(--s, 12px); border-radius: 50%; cursor: pointer;
+  border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .12s ease; }
+.gm-dot.gm-pf { background: rgba(30, 58, 110, .78); }
+.gm-dot.gm-ps.sh { background: var(--up); }
+.gm-dot.gm-ps.ok { background: #0f9d76; }
+/* 대략 위치는 속이 빈 원. 점선 테두리는 작은 원에서 톱니바퀴처럼 보였다. */
+.gm-dot.gm-pf.ap { background: rgba(30, 58, 110, .16); border: 2px solid rgba(30, 58, 110, .85); }
+.gm-dot.gm-ps.sh.ap { background: color-mix(in srgb, var(--up) 18%, transparent); border: 2px solid var(--up); }
+.gm-dot.gm-ps.ok.ap { background: rgba(15, 157, 118, .18); border: 2px solid #0f9d76; }
+.gm-dot:hover, .gm-dot.on { transform: scale(1.35); z-index: 5; }
+.gm-dot.on { box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.45); }
+.gm-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--text-3); }
+.gm-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.gm-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.gm-legend i.gm-pf { background: rgba(30, 58, 110, .78); } .gm-legend i.gm-ps.sh { background: var(--up); } .gm-legend i.gm-ps.ok { background: #0f9d76; }
+.gm-detail { margin-top: 12px; }
+/* PF 상세는 한 줄에 시공·확약·잔액·금리가 다 붙어 길다. 이름 아래로 내려 접히게 한다. */
+.gm-detail .um-list li { flex-direction: column; gap: 2px; }
+.gm-detail .um-list li span { white-space: normal; }
+.gm-detail .um-det-nums b { font-size: 13.5px; word-break: keep-all; }
+.gm-detail .um-det-nums b.up { color: var(--up); }
+.gm-foot { margin: 8px 0 0; font-size: 10.5px; color: var(--text-3); line-height: 1.5; }
+
 /* ===== 업계 동향 5차: 검은 카드 (이번 주 최대 딜 카드의 결) ===== */
 .rd-kinds { margin-bottom: 12px; }
 .rd-kpane[hidden] { display: none; }
