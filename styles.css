@@ -2756,6 +2756,36 @@ html:has(.view > article) .topbar {
 .gm-detail .um-det-nums b.up { color: var(--up); }
 .gm-foot { margin: 8px 0 0; font-size: 10.5px; color: var(--text-3); line-height: 1.5; }
 
+/* ===== PF 전단채 시장 (app.js renderPfMarketSection) ===== */
+.pfm-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
+.pfm-kpis > div { background: var(--surface-2); border-radius: 12px; padding: 10px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pfm-kpis span { font-size: 11px; color: var(--text-3); }
+.pfm-kpis b { font-size: 19px; font-weight: 750; letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
+.pfm-kpis b.up { color: var(--up); } .pfm-kpis b.down { color: var(--down); }
+.pfm-kpis em { font-style: normal; font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfm-lines { flex-wrap: wrap; }
+.pfm-lines .gm-chip { flex: 1 1 auto; font-size: 11px; padding: 6px 6px; }
+.pfm-lines .gm-chip i { opacity: .3; }
+.pfm-lines .gm-chip.on i { opacity: 1; }
+.pfm-chart { width: 100%; aspect-ratio: 340 / 190; touch-action: pan-y; }
+.pfm-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pfm-chart .g { stroke: var(--border-soft, rgba(0,0,0,.08)); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pfm-chart .yl { font-size: 8.5px; fill: var(--text-3); text-anchor: end; }
+.pfm-chart .xl { font-size: 8.5px; fill: var(--text-3); }
+.pfm-chart .yl.bl { text-anchor: start; }
+.pfm-lines .pfm-self { cursor: default; }
+.pfm-lines .pfm-self i { background: var(--text); opacity: 1; width: 12px; height: 3px; border-radius: 2px; }
+.pfm-chart .bars rect { fill: var(--text-3); opacity: .28; }
+.pfm-chart .cur { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.pfm-read { min-height: 34px; margin: 4px 0 14px; padding: 7px 10px; background: var(--surface-2); border-radius: 10px; font-size: 11.5px; color: var(--text-2); line-height: 1.5; }
+.pfm-read b { color: var(--text); }
+.pfm-read i { font-style: normal; color: var(--text-3); }
+.pfm-gtbl, .pfm-ftbl { margin-bottom: 12px; }
+.pfm-ftbl td small { display: block; font-size: 9.5px; color: var(--text-3); font-weight: 500; }
+.pfm-bp { font-weight: 700; }
+.pfm-bp.up { color: var(--up); } .pfm-bp.down { color: var(--down); }
+.pfm-roles { margin-top: 2px; }
+
 /* ===== 업계 동향 5차: 검은 카드 (이번 주 최대 딜 카드의 결) ===== */
 .rd-kinds { margin-bottom: 12px; }
 .rd-kpane[hidden] { display: none; }

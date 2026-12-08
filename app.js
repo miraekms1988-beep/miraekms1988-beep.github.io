@@ -825,6 +825,7 @@ function renderList(startTab) {
   mountRadar(els.view);
   mountUnsold(els.view);
   mountGeo(els.view);
+  mountPfMarket(els.view);
   els.view.querySelectorAll('.slide .page-body').forEach(groupIntoCards);
   mountMotion(els.view, calmNext);
   calmNext = false;
@@ -1464,6 +1465,153 @@ function buildGeoMap(sec, el, g) {
   }));
 }
 
+/* ================= PF 전단채 시장 (pf-market-lib.ps1) =================
+ * 매입확약 기관별 표는 만기 칸마다 최저~최고 범위라 '평균이 얼마냐, 요즘 오르냐'가 안 보였다.
+ * 같은 금투협 발행내역으로 금액 가중 평균과 일별 추이를 보여준다. 기준은 매입확약 표와 같다
+ * (PF 유동화 · 발행 시점 매출 · 8일 이상 · 10억 이상) - 같은 화면의 표와 숫자가 어긋나지 않게.
+ * 확약기관·시공사별 줄은 full 묶음에만 들어 있다(lite 는 빈 배열로 온다). */
+const PFM_LINES = [
+  { k: 'cd', label: 'CD 91일', color: '#8e8e93' },
+  { k: 'cp', label: 'CP 91일', color: '#b4832a' },
+  { k: 'msb', label: '통안 91일', color: '#5b8def' },
+  { k: 'ktb3', label: '국고 3년', color: '#2f9e6f' },
+  { k: 'aa', label: '회사채 AA-', color: '#a855f7' },
+];
+function pfmEok(v) {
+  const x = Math.round(Number(v) || 0);
+  if (x >= 10000) { const jo = Math.floor(x / 10000), r = x % 10000; return `${jo}조${r ? ` ${r.toLocaleString('ko-KR')}억` : ''}`; }
+  return `${x.toLocaleString('ko-KR')}억`;
+}
+const pfmPct = (v, d = 2) => (v == null ? '-' : Number(v).toFixed(d));
+const pfmMd = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : '');
+
+function renderPfMarketSection(m) {
+  if (!m || !Array.isArray(m.days) || m.days.length < 5) return '';
+  const last = m.last || {}, m1 = m.m1 || {};
+  const cpLast = [...m.days].reverse().find((d) => d.cp != null);
+  const spread = cpLast && last.avg != null ? Math.round((last.avg - cpLast.cp) * 100) : null;
+  const grades = Array.isArray(m.grades) ? m.grades : [];
+  const firms = Array.isArray(m.firms) ? m.firms : [];
+  const gRows = grades.map((g) => `<tr><td>${escapeHtml(g.g)}</td><td class="num">${gmN(g.n)}</td><td class="num">${pfmEok(g.eok)}</td>
+      <td class="num"><b>${pfmPct(g.avg)}</b></td><td class="num">${g.lo != null ? `${pfmPct(g.lo)}~${pfmPct(g.hi)}` : '-'}</td><td class="num">${gmN(g.dd)}일</td></tr>`).join('');
+  const fRow = (f) => {
+    const cls = f.bp > 0 ? 'up' : f.bp < 0 ? 'down' : '';
+    return `<tr><td>${escapeHtml(f.name)}</td><td class="num">${pfmPct(f.avg)}</td><td class="num">${pfmPct(f.last)}<small>${escapeHtml(f.lastD || '')}</small></td>
+      <td class="num pfm-bp ${cls}">${f.bp > 0 ? '+' : ''}${gmN(f.bp)}bp</td><td class="num">${pfmEok(f.eok)}</td><td class="num">${gmN(f.spc)}</td></tr>`;
+  };
+  const fHead = (lab) => `<thead><tr><th>${lab}</th><th>1개월 평균</th><th>최근</th><th>변화</th><th>발행액</th><th>SPC</th></tr></thead>`;
+  const fTable = (role, lab) => {
+    const rows = firms.filter((f) => f.role === role);
+    if (!rows.length) return '';
+    const top = rows.slice(0, 10).map(fRow).join(''), rest = rows.slice(10).map(fRow).join('');
+    return `<div class="pfm-fpane" data-role="${role}"${role === 'con' ? ' hidden' : ''}>
+        <div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${top}</tbody></table></div>
+        ${rest ? `<div class="rd-tools"><button type="button" class="rd-tool" data-panel="pfm-${role}-more">${rows.length - 10}곳 더 보기<i aria-hidden="true"></i></button></div>
+          <div class="rd-panel" data-panel="pfm-${role}-more" hidden><div class="table-wrap rd-table pfm-ftbl"><table>${fHead(lab)}<tbody>${rest}</tbody></table></div></div>` : ''}
+      </div>`;
+  };
+  const firmSec = firms.length ? `
+      <div class="rd-cap"><b>매입확약 기관·시공사별 금리 흐름</b><span>(단위: %, 최근 1개월 금액 가중)</span></div>
+      <div class="gm-chips pfm-roles">
+        <button type="button" class="gm-chip on" data-role="fin">매입확약 기관</button>
+        <button type="button" class="gm-chip" data-role="con">시공사</button>
+      </div>
+      ${fTable('fin', '매입확약')}${fTable('con', '시공사')}
+      <p class="gm-foot">'최근'은 그 기관이 마지막으로 발행한 날의 평균이고, 변화는 1개월 평균 대비입니다. 1개월에 5건 미만인 곳은 뺐습니다.</p>` : '';
+  const chips = PFM_LINES.map((l, i) => `<button type="button" class="gm-chip pfm-line${i < 2 ? ' on' : ''}" data-k="${l.k}" aria-pressed="${i < 2}"><i style="background:${l.color}"></i>${l.label}</button>`).join('');
+  return `
+    <section class="rd-sec pfm-sec">
+      <h2>PF 전단채 시장</h2>
+      <p class="rd-lead">부동산 PF 유동화 전단채가 발행 시점에 얼마에, 얼마나 찍혔는지입니다. 금리는 금액 가중 평균이고,
+        매입확약 기관별 표와 같은 기준(발행일~+2영업일 매출 · 만기 8일 이상 · 건당 10억 이상)으로 셉니다.</p>
+      <div class="pfm-kpis">
+        <div><span>${escapeHtml(pfmMd(last.d))} 발행</span><b>${pfmPct(last.avg)}%</b><em>${pfmEok(last.eok)} · ${gmN(last.n)}건</em></div>
+        <div><span>최근 1개월</span><b>${pfmPct(m1.avg)}%</b><em>${pfmEok(m1.eok)} · ${gmN(m1.n)}건</em></div>
+        <div><span>CP 91일 대비</span><b class="${spread > 0 ? 'up' : spread < 0 ? 'down' : ''}">${spread == null ? '-' : `${spread > 0 ? '+' : ''}${spread}bp`}</b><em>PF 평균 − CP</em></div>
+      </div>
+      <div class="rd-cap"><b>일별 추이</b><span>(최근 ${m.days.length}거래일)</span></div>
+      <div class="gm-chips pfm-lines"><span class="gm-chip on pfm-self"><i></i>PF 평균</span>${chips}</div>
+      <div class="pfm-chart" role="img" aria-label="PF 전단채 일별 발행액과 평균금리"></div>
+      <div class="pfm-read"></div>
+      <div class="rd-cap"><b>등급별 금리</b><span>(단위: %, 최근 1개월 금액 가중)</span></div>
+      <div class="table-wrap rd-table pfm-gtbl"><table><thead><tr><th>등급</th><th>건수</th><th>발행액</th><th>평균</th><th>최저~최고</th><th>평균 잔존</th></tr></thead><tbody>${gRows}</tbody></table></div>
+      ${firmSec}
+      <p class="gm-foot">자료: 금융투자협회 단기사채 발행정보(발행 시점 매출), 시장금리는 금투협 최종호가. 신용보강 기관은 신평사 평가의견서·SEIBro. ${escapeHtml(pfmMd(m.asOf))} 거래분까지.</p>
+    </section>`;
+}
+
+/* 막대(발행액)와 선(PF 평균 + 고른 시장금리)을 한 SVG 에. 누르면 그날 값을 아래에 적는다. */
+function drawPfmChart(sec, m, on) {
+  const box = sec.querySelector('.pfm-chart');
+  const read = sec.querySelector('.pfm-read');
+  const days = m.days;
+  const W = 340, H = 190, L = 30, R = 6, T = 8, RH = 118, BT = 138, BH = 44;
+  const xs = (i) => L + (days.length === 1 ? 0 : i * (W - L - R) / (days.length - 1));
+  // PF 평균은 본문색(어두운 테마에선 흰색). 강조색은 금색 계열이라 CP 선과 헷갈렸다.
+  const lines = [{ k: 'avg', color: 'var(--text)', w: 2.2 }, ...PFM_LINES.filter((l) => on[l.k]).map((l) => ({ ...l, w: 1.3 }))];
+  const vals = [];
+  lines.forEach((l) => days.forEach((d) => { if (d[l.k] != null) vals.push(d[l.k]); }));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(0.05, (hi - lo) * 0.08); lo -= pad; hi += pad;
+  const ys = (v) => T + (hi - v) / (hi - lo) * RH;
+  const path = (k) => {
+    let s = '', pen = false;
+    days.forEach((d, i) => { const v = d[k]; if (v == null) { pen = false; return; } s += `${pen ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`; pen = true; });
+    return s;
+  };
+  const bmax = Math.max(1, ...days.map((d) => d.eok || 0));
+  const bw = Math.max(1.2, (W - L - R) / days.length * 0.62);
+  const bars = days.map((d, i) => { const h = (d.eok || 0) / bmax * BH; return `<rect x="${(xs(i) - bw / 2).toFixed(1)}" y="${(BT + BH - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="0.6"/>`; }).join('');
+  // 눈금: 금리 3~4개, 막대 최댓값 하나, 달 바뀌는 곳에 월
+  const step = (hi - lo) > 0.8 ? 0.25 : 0.1;
+  let ticks = '';
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks += `<line x1="${L}" x2="${W - R}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" class="g"/><text x="${L - 4}" y="${(ys(v) + 3).toFixed(1)}" class="yl">${v.toFixed(step < 0.2 ? 1 : 2)}</text>`;
+  let months = '', prev = '';
+  days.forEach((d, i) => { const mo = d.d.slice(5, 7); if (mo !== prev) { months += `<text x="${xs(i).toFixed(1)}" y="${H - 1}" class="xl">${Number(mo)}월</text>`; prev = mo; } });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${ticks}
+      <g class="bars">${bars}</g>
+      <text x="${L + 2}" y="${BT + 2}" class="yl bl">발행액 최대 ${pfmEok(bmax)}</text>
+      ${lines.slice().reverse().map((l) => `<path d="${path(l.k)}" fill="none" stroke="${l.color}" stroke-width="${l.w}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
+      ${months}
+      <line class="cur" x1="0" x2="0" y1="${T}" y2="${BT + BH}" visibility="hidden"/>
+    </svg>`;
+  const svg = box.querySelector('svg'), cur = box.querySelector('.cur');
+  const show = (i) => {
+    const d = days[i];
+    cur.setAttribute('x1', xs(i)); cur.setAttribute('x2', xs(i)); cur.setAttribute('visibility', 'visible');
+    const parts = PFM_LINES.filter((l) => on[l.k] && d[l.k] != null).map((l) => `${l.label} ${pfmPct(d[l.k])}`);
+    read.innerHTML = `<b>${escapeHtml(pfmMd(d.d))}</b> 발행 ${pfmEok(d.eok)} · ${gmN(d.n)}건 · PF 평균 <b>${pfmPct(d.avg)}%</b>${parts.length ? ` · ${escapeHtml(parts.join(' · '))}` : ''}${d.n < 30 ? ' <i>(거래가 적은 날)</i>' : ''}`;
+  };
+  const pick = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * W;
+    let i = Math.round((x - L) / ((W - L - R) / Math.max(1, days.length - 1)));
+    show(Math.max(0, Math.min(days.length - 1, i)));
+  };
+  svg.addEventListener('pointerdown', pick);
+  svg.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || ev.buttons) pick(ev); });
+  show(days.length - 1);
+}
+
+function mountPfMarket(root) {
+  const sec = root.querySelector('.pfm-sec');
+  const m = state.pfMarket;
+  if (!sec || !m) return;
+  const on = { cd: true, cp: true, msb: false, ktb3: false, aa: false };
+  drawPfmChart(sec, m, on);
+  sec.querySelectorAll('.pfm-line').forEach((c) => c.addEventListener('click', () => {
+    on[c.dataset.k] = !on[c.dataset.k];
+    c.classList.toggle('on', on[c.dataset.k]);
+    c.setAttribute('aria-pressed', String(on[c.dataset.k]));
+    drawPfmChart(sec, m, on);
+  }));
+  sec.querySelectorAll('.pfm-roles .gm-chip').forEach((c) => c.addEventListener('click', () => {
+    sec.querySelectorAll('.pfm-roles .gm-chip').forEach((x) => x.classList.toggle('on', x === c));
+    sec.querySelectorAll('.pfm-fpane').forEach((p) => { p.hidden = p.dataset.role !== c.dataset.role; });
+  }));
+}
+
 /* ---- '오늘' 표시: 우리 화면에 처음 뜬 지 24시간 안 (build-radar-view.ps1 의 seen) ---- */
 function isTodaySeen(s) { const t = Date.parse(s || ''); return !!t && Date.now() - t < 864e5; }
 function radarToday() {
@@ -1664,7 +1812,8 @@ function renderRadarSlide(r) {
       ${wk.summary ? `<span class="rd-week-s">${escapeHtml(wk.summary)}</span>` : ''}
       <span class="rd-week-m">읽기 ›</span>
     </a>` : '';
-  return `<div class="rd-sheet">${todayLine}${newsSec}${mapSec}${psSec}${bldSec}
+  const pfmSec = renderPfMarketSection(state.pfMarket);
+  return `<div class="rd-sheet">${todayLine}${newsSec}${pfmSec}${mapSec}${psSec}${bldSec}
     <p class="rd-foot">신용평가사(NICE·한국신용평가·한국기업평가) 공개 평가의견서, 금융투자협회 단기사채 발행정보, DART, 청약홈을 자동으로 읽어 매일 갱신합니다. 해석이 틀릴 수 있으니 중요한 판단은 원문을 확인하세요.</p></div>`;
 }
 
@@ -2699,6 +2848,8 @@ async function unlock(password, persist) {
     state.radar = extra.radar || null;
     // 카카오 지도 JavaScript 키. 암호화된 묶음 안에만 있다 (publish-pages.ps1).
     state.mapKey = extra.mapKey || '';
+    // PF 전단채 시장 (pf-market-lib.ps1). lite 는 firms 가 빈 채로 온다.
+    state.pfMarket = extra.pfMarket || null;
   } catch (err) {
     console.warn('상시 지표를 불러오지 못했습니다:', err);
     state.banner = [];
@@ -2709,6 +2860,7 @@ async function unlock(password, persist) {
     state.latest = null;
     state.radar = null;
     state.mapKey = '';
+    state.pfMarket = null;
   }
 
   (persist ? localStorage : sessionStorage).setItem(STORAGE_KEY, password);
