@@ -2748,6 +2748,20 @@ html:has(.view > article) .topbar {
 .gm-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .gm-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .gm-legend i.gm-pf { background: rgba(30, 58, 110, .78); } .gm-legend i.gm-ps.sh { background: var(--up); } .gm-legend i.gm-ps.ok { background: #0f9d76; }
+/* 경기 단지별 미분양: 네모 점. 청약(빨강·초록 원)과 모양으로 갈리고, 진할수록 분양률이 낮다. */
+.gm-c-gu.on i { background: #c2410c; border-radius: 2px; }
+.gm-dot.gm-gu { border-radius: 3px; }
+.gm-dot.gm-gu.r1 { background: #fdba74; } .gm-dot.gm-gu.r2 { background: #f97316; } .gm-dot.gm-gu.r3 { background: #9a3412; }
+.gm-dot.gm-gu.ap { opacity: .75; border-style: dashed; }
+.gm-dot.gm-gu.pfl { box-shadow: 0 0 0 2px rgba(30, 58, 110, .9), 0 1px 3px rgba(0,0,0,.35); }
+.gm-legend i.gm-gu { border-radius: 2px; background: linear-gradient(90deg, #fdba74, #f97316 50%, #9a3412); width: 18px; }
+.gm-gu-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gm-gu-tbl th { font-size: 10.5px; font-weight: 600; color: var(--text-3); text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--border-soft); }
+.gm-gu-tbl td { text-align: right; padding: 5px 2px; border-top: 1px solid var(--border-soft); color: var(--text-2); }
+.gm-gu-tbl th:first-child, .gm-gu-tbl td:first-child { text-align: left; }
+.gm-gu-tbl td.lo { color: var(--up); font-weight: 600; }
+.gm-gu-note { margin: 8px 0 0; font-size: 10.5px; color: var(--text-3); line-height: 1.5; }
+.gm-gu-link { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--accent, #2563eb); text-decoration: none; }
 .gm-detail { margin-top: 12px; }
 /* PF 상세는 한 줄에 시공·확약·잔액·금리가 다 붙어 길다. 이름 아래로 내려 접히게 한다. */
 .gm-detail .um-list li { flex-direction: column; gap: 2px; }

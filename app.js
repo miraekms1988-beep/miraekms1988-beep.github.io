@@ -1333,22 +1333,25 @@ const gmMd = (s) => (s ? String(s).slice(5).replace('-', '/') : '');
 
 function renderGeoSection(g) {
   if (!g || !state.mapKey) return '';
-  const pf = gmArr(g.pf), ps = gmArr(g.ps), us = gmArr(g.us);
+  const pf = gmArr(g.pf), ps = gmArr(g.ps), us = gmArr(g.us), gu = gmArr(g.gu);
   if (!pf.length && !ps.length) return '';
+  const gm = g.guMeta;
+  const guSrc = gu.length && gm ? ` · 경기도(단지별 미분양, ${gmYm(gm.asOf)}월 말${gm.est ? ' 추정' : ''})` : '';
   const chip = (k, label, on) => `<button type="button" class="gm-chip gm-c-${k}${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}"><i></i>${label}</button>`;
   const miss = (g.pfMiss || 0) + (g.psMiss || 0);
   return `
     <section class="rd-sec gm-sec">
       <h2>PF·분양 지도</h2>
       <p class="rd-lead">잔액이 있는 PF 유동화 사업장과 최근 60일 청약 결과를 한 지도에 올렸습니다.
-        점을 누르면 시공사·확약기관·잔액이나 청약 결과가 열립니다. 속이 빈 점은 지번을 못 맞춰 동·지구 중심에 찍은 대략 위치입니다.</p>
+        점을 누르면 시공사·확약기관·잔액이나 청약 결과가 열립니다. 속이 빈 점은 지번을 못 맞춰 동·지구 중심에 찍은 대략 위치입니다.${gu.length ? `
+        네모는 경기도에서 미분양이 남은 단지입니다. 누르면 분양률·주택형별 잔여와 같은 자리의 PF 유동화가 함께 열립니다.` : ''}</p>
       <div class="gm-chips">
-        ${chip('pf', `PF 사업장 ${gmN(pf.length)}`, true)}${chip('ps', `청약 결과 ${gmN(ps.length)}`, true)}${us.length ? chip('us', `미분양 ${gmN(us.length)}곳`, false) : ''}
+        ${chip('pf', `PF 사업장 ${gmN(pf.length)}`, true)}${chip('ps', `${gu.length ? '청약' : '청약 결과'} ${gmN(ps.length)}`, true)}${gu.length ? chip('gu', `경기 미분양 ${gmN(gu.length)}`, true) : ''}${us.length ? chip('us', `시군구 ${gmN(us.length)}`, false) : ''}
       </div>
       <div class="gm-map" aria-label="PF·분양 지도"><div class="gm-ph">지도를 불러오는 중…</div></div>
-      <div class="gm-legend"><span><i class="gm-pf"></i>PF 사업장(크기 = 잔액)</span><span><i class="gm-ps sh"></i>청약 미달</span><span><i class="gm-ps ok"></i>청약 마감</span></div>
+      <div class="gm-legend"><span><i class="gm-pf"></i>PF 사업장(크기 = 잔액)</span><span><i class="gm-ps sh"></i>청약 미달</span><span><i class="gm-ps ok"></i>청약 마감</span>${gu.length ? '<span><i class="gm-gu"></i>경기 미분양 단지(진할수록 분양률 낮음)</span>' : ''}</div>
       <div class="gm-detail" hidden></div>
-      <p class="gm-foot">자료: 신평사 평가의견서·금융투자협회(PF) · 청약홈(청약) · 국토교통부(미분양) · 지도 카카오${miss ? ` · 위치를 못 찾아 뺀 곳 ${gmN(miss)}` : ''}</p>
+      <p class="gm-foot">자료: 신평사 평가의견서·금융투자협회(PF) · 청약홈(청약) · 국토교통부(미분양)${guSrc} · 지도 카카오${miss ? ` · 위치를 못 찾아 뺀 곳 ${gmN(miss)}` : ''}</p>
     </section>`;
 }
 
@@ -1377,6 +1380,38 @@ function renderGeoPs(p) {
         <div><span>공급</span><b>${gmN(p.su)}세대</b><em></em></div>
         <div><span>결과</span><b class="${p.res === '미달' ? 'up' : ''}">${escapeHtml(res)}</b><em></em></div>
       </div>
+    </div>`;
+}
+
+// 경기 단지별 미분양 상세 (fetch-gg-unsold.ps1). 분양률 = 1 - 잔여 / 총 분양세대 (원자료 그대로).
+function gmYm(s) { return s ? String(s).replace('-', '.') : '-'; }
+function gmRate(t, u) { return t > 0 ? Math.max(0, (1 - u / t) * 100) : null; }
+function renderGeoGu(p) {
+  const rate = gmRate(p.t, p.u);
+  const d = p.up == null ? null : p.u - p.up;
+  const dTxt = d == null ? '첫 집계' : d === 0 ? '변화 없음' : `${d > 0 ? '+' : ''}${gmN(d)}세대`;
+  const meta = state.radar && state.radar.geo && state.radar.geo.guMeta;
+  const rows = gmArr(p.tp).map(([a, t, u]) => {
+    const r = gmRate(t, u);
+    return `<tr><td>${gmN(a, 2)}㎡</td><td>${gmN(t)}</td><td>${gmN(u)}</td><td class="${r != null && r < 60 ? 'lo' : ''}">${r == null ? '-' : `${gmN(r, 0)}%`}</td></tr>`;
+  }).join('');
+  const pf = gmArr(p.pf).map((q) => {
+    const bits = [q.l && `확약 ${q.l}`, q.o ? `잔액 ${gmN(q.o)}억원` : '', q.rt ? `연 ${Number(q.rt).toFixed(2)}%` : ''].filter(Boolean);
+    return `<li><b>${escapeHtml(q.n)}</b><span>${escapeHtml(bits.join(' · '))}</span></li>`;
+  }).join('');
+  const who = [p.dv && `시행 ${p.dv}`, p.cn && p.cn !== p.dv && `시공 ${p.cn}`].filter(Boolean).join(' · ');
+  return `<div class="um-det">
+      <div class="um-det-h"><b>${escapeHtml(p.n)}</b><span>${escapeHtml(p.sg || '')}${p.a ? ' · 대략 위치' : ''}</span></div>
+      <div class="um-det-nums">
+        <div><span>분양률</span><b class="${rate != null && rate < 60 ? 'up' : ''}">${rate == null ? '-' : `${gmN(rate, 1)}%`}</b><em>잔여 ${gmN(p.u)} / ${gmN(p.t)}세대</em></div>
+        <div><span>전월 대비 잔여</span><b>${escapeHtml(dTxt)}</b><em>${meta && meta.prev ? `${gmYm(meta.prev)} → ${gmYm(meta.asOf)}` : ''}</em></div>
+        <div><span>청약 · 입주</span><b>${escapeHtml(gmYm(p.sub))}</b><em>입주 ${escapeHtml(gmYm(p.mv))}${p.dn ? ' (준공)' : ''}</em></div>
+      </div>
+      ${who ? `<div class="gm-gu-note">${escapeHtml(who)}${p.pb && p.pb !== '민간' ? ` · ${escapeHtml(p.pb)}` : ''}</div>` : ''}
+      ${rows ? `<div class="um-det-sub">주택형별 잔여</div><table class="gm-gu-tbl"><thead><tr><th>전용</th><th>공급</th><th>잔여</th><th>분양률</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
+      ${pf ? `<div class="um-det-sub">같은 자리 PF 유동화</div><ul class="um-list">${pf}</ul>` : ''}
+      ${p.url ? `<a class="gm-gu-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">청약홈 공고 보기 ›</a>` : ''}
+      ${p.nm ? '' : '<p class="gm-gu-note">원자료에 단지 이름이 없어 읍면동·시공사로 적었습니다.</p>'}
     </div>`;
 }
 
@@ -1410,7 +1445,7 @@ function buildGeoMap(sec, el, g) {
   map.addControl(new K.ZoomControl(), K.ControlPosition.RIGHT);
   const det = sec.querySelector('.gm-detail');
   const show = (html) => { det.innerHTML = html; det.hidden = false; det.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  const layers = { pf: [], ps: [], us: [] };
+  const layers = { pf: [], ps: [], us: [], gu: [] };
 
   // 미분양: 시군구 중심에 반투명 원 (맨 아래 깔린다)
   gmArr(g.us).forEach((u) => {
@@ -1453,7 +1488,16 @@ function buildGeoMap(sec, el, g) {
     layers.ps.push(dot(p.y, p.x, `gm-ps ${p.res === '미달' ? 'sh' : 'ok'}${p.a ? ' ap' : ''}`, 12, p.n, 3, () => show(renderGeoPs(p))));
   });
 
-  const on = { pf: true, ps: true, us: false };
+  // 경기 단지별 미분양: 네모, 진할수록 분양률이 낮다. 크기는 잔여 세대. PF 가 붙은 단지는 남색 테두리.
+  gmArr(g.gu).forEach((p) => {
+    const r = gmRate(p.t, p.u);
+    const cls = r == null || r >= 85 ? 'r1' : r >= 60 ? 'r2' : 'r3';
+    const size = Math.round(9 + Math.min(10, Math.sqrt(p.u || 0) / 1.6));
+    const title = `${p.n} · 분양률 ${r == null ? '-' : `${Math.round(r)}%`} · 잔여 ${p.u}세대`;
+    layers.gu.push(dot(p.y, p.x, `gm-gu ${cls}${p.a ? ' ap' : ''}${gmArr(p.pf).length ? ' pfl' : ''}`, size, title, 1, () => show(renderGeoGu(p))));
+  });
+
+  const on = { pf: true, ps: true, us: false, gu: true };
   const apply = () => Object.keys(layers).forEach((k) => layers[k].forEach((o) => o.setMap(on[k] ? map : null)));
   apply();
   sec.querySelectorAll('.gm-chip').forEach((c) => c.addEventListener('click', () => {
