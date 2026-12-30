@@ -35,10 +35,14 @@
 <link rel="apple-touch-startup-image" href="icons/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="icons/splash/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" id="font-css" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" onerror="this.media='all'">
+<style>#boot{position: fixed;inset: 0;z-index: 99;display: flex;flex-direction: column;align-items: center;justify-content: center;background: #f4f5f7;color: #6b7280;font: 500 14px/1.6 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;letter-spacing: -.02em;text-align: center}#boot img{border-radius: 16px}#boot i{width: 120px;height: 3px;margin: 22px 0 14px;border-radius: 3px;background: rgba(128,128,128,.25);overflow: hidden}#boot i::after{content: "";display: block;width: 40%;height: 100%;border-radius: 3px;background: #d6a94e;animation: boot 1.1s ease-in-out infinite}#boot p{margin: 0;padding: 0 24px}@keyframes boot{from{transform: translateX(-110%)}to{transform: translateX(260%)}}@media (prefers-color-scheme: dark){html:not([data-theme="light"]) #boot{background: #0f1218;color: #9aa3b2}}html[data-theme="dark"] #boot{background: #0f1218;color: #9aa3b2}@media (display-mode: standalone){html #boot, html[data-theme] #boot{background: #0b0b0d !important;color: #a1a1a6 !important}}@media (prefers-reduced-motion: reduce){#boot i::after{animation-duration: 3s}}</style>
+<script>try{var t=localStorage.getItem("bw.theme");t&&document.documentElement.setAttribute("data-theme",t)}catch(t){}</script>
 </head>
 <body>
+<div id="boot" role="status"><img src="icons/icon-192.png?v=20261104c" width="64" height="64" alt=""><i aria-hidden="true"></i><p id="boot-msg">불러오는 중입니다</p></div>
+<script>setTimeout(function(){var e=document.getElementById("boot-msg");e&&(e.innerHTML="연결이 느립니다. 조금만 기다려 주세요.<br>계속 안 열리면 새로고침해 주세요.")},8e3);</script>
+<link rel="stylesheet" href="styles.css">
 <div id="lock" class="lock" hidden>
 <div class="inapp" id="inapp" hidden>
 <p class="inapp-msg"><b>카카오톡 안에서 열렸습니다.</b><br>
