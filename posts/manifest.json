@@ -1,0 +1,5 @@
+{
+  "v": 2,
+  "alg": "PBKDF2-SHA256 / AES-256-CBC / HMAC-SHA256 (key wrapping)",
+  "updated": "20261227185557"
+}
